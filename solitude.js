@@ -1,4 +1,4 @@
-// solitude.js - BLOCK 1 / 8: KONFIGURATION, GAME_TEXTS, WORTFARBEN & BRETTGRÖSSEN-MATRIX
+// solitude.js - BLOCK 1 / 9: KONFIGURATION, GAME_TEXTS, WORTFARBEN & MATRIX
 "use strict";
 
 const DEFAULT_TIMEOUT_SEC = 30;
@@ -82,7 +82,8 @@ function formatCoord(colIdx, rowIdx) {
   return colToLetter(colIdx) + String(GameState.rows - rowIdx);
 }
 
-// solitude.js - BLOCK 2 / 8: SOUND-MANAGER, SPIELZUSTAND & ZUG-TIMER
+
+// solitude.js - BLOCK 2 / 9: SOUND-MANAGER, SPIELZUSTAND & ZUG-TIMER
 "use strict";
 
 const SoundManager = {
@@ -214,7 +215,7 @@ const TurnTimer = {
   }
 };
 
-// solitude.js - BLOCK 3 / 8: SPIELFELD-PRÜFUNG, MATCH-START & RUNDENBEGINN
+// solitude.js - BLOCK 3 / 9: SPIELFELD-PRÜFUNG, MATCH-START & RUNDENBEGINN
 "use strict";
 
 function isCellOccupied(r, c, ignoreSlot = -1) {
@@ -361,7 +362,7 @@ function beginPlayerTurn() {
   }
 }
 
-// solitude.js - BLOCK 4 / 8: ZUG-AUSFÜHRUNG, ISOLIERUNG, SIEG & STATISTIK
+// solitude.js - BLOCK 4 / 9: ZUG-AUSFÜHRUNG, ISOLIERUNG, SIEG & STATISTIK
 "use strict";
 
 function handleCellAction(r, c) {
@@ -529,7 +530,7 @@ function saveMatchStatistic(winner) {
   } catch (_) {}
 }
 
-// solitude.js - BLOCK 5 / 8: UI-RENDERER, FARBIGE NAMEN, KOPIER-BUTTON & BRETT-SYNC
+// solitude.js - BLOCK 5 / 9: UI-RENDERER, FARBIGE NAMEN, KOPIER-BUTTON & BRETT-SYNC
 "use strict";
 
 function isLocalControlled(player) {
@@ -586,7 +587,7 @@ function renderPlayersBar() {
     dot.style.background = p.color.color;
 
     const label = document.createElement("span");
-    label.textContent = p.name + (p.eliminated ? " \u{1F480}" : "");
+    label.textContent = p.name + (p.eliminated ? " " + GLYPH_SKULL : "");
     label.style.color = p.color.textColor || p.color.color;
 
     chip.append(dot, label);
@@ -689,7 +690,7 @@ function copyProtocolToClipboard(e) {
   }
 }
 
-// solitude.js - BLOCK 6A / 8: PEERJS-NETZWERK (HOST, CLIENT-AUSSTIEG & BEITRITT)
+// solitude.js - BLOCK 6 / 9: PEERJS-NETZWERK (HOST, CLIENT-AUSSTIEG & BEITRITT)
 "use strict";
 
 function updateRoomHeaderBadge(roomNumber) {
@@ -819,7 +820,7 @@ const Network = {
     });
   },
 
-// solitude.js - BLOCK 6B / 8: HOST-MIGRATION & SYNCHRONISATION
+// solitude.js - BLOCK 7 / 9: HOST-MIGRATION & SYNCHRONISATION
   connectToHostRoom(cleanDigits, playerName) {
     const status = document.getElementById("roomStatusText");
     this.hostConn = this.peer.connect("solitude-" + cleanDigits, { reliable: true });
@@ -1033,7 +1034,7 @@ const Network = {
 };
 
 
-// solitude.js - BLOCK 7 / 8: STARTMENÜ-SLOTS, SPERRE & F12-VERSIONSPRÜFUNG
+// solitude.js - BLOCK 8 / 9: STARTMENÜ-SLOTS, SPERRE & F12-VERSIONSPRÜFUNG
 "use strict";
 
 let SelectedPlayerCount = 2;
@@ -1240,7 +1241,7 @@ async function logVersionAndFileDates() {
   }
 }
 
-// solitude.js - BLOCK 8 / 8: EVENT-LISTENER & APP-START
+// solitude.js - BLOCK 9 / 9: EVENT-LISTENER & APP-START
 "use strict";
 
 function initSolitudeApp() {
