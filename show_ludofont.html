@@ -1,0 +1,95 @@
+<!-- show_ludofont.html -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>LudoFont Vorschau (ludofont.ttf)</title>
+  <style>
+    @font-face {
+      font-family: "LudoFontTest";
+      src: url("ludofont.ttf") format("truetype");
+      font-display: block;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: #181a1f;
+      color: #f3f4f6;
+      padding: 24px;
+    }
+
+    h1 { font-size: 1.2rem; margin-bottom: 14px; }
+
+    table {
+      width: 100%;
+      max-width: 760px;
+      border-collapse: collapse;
+      background: #23262e;
+      border: 1px solid #323642;
+    }
+
+    th, td {
+      border: 1px solid #323642;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    th { background: #2c303b; font-size: 0.85rem; }
+
+    .glyph-custom {
+      font-family: "LudoFontTest", sans-serif;
+      font-variant-emoji: text;
+      font-size: 2.2rem;
+      color: red;
+    }
+
+    .glyph-system {
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      font-size: 2.2rem;
+      color: #f3f4f6;
+    }
+  </style>
+</head>
+<body>
+  <h1>Prüftabelle: ludofont.ttf vs. Systemschrift</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>Codepoint</th>
+        <th>Bezeichnung</th>
+        <th>ludofont.ttf (LudoFontTest)</th>
+        <th>Systemschrift (Vergleich)</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    const ITEMS = new Array(
+      new Array(0x265F, "Spielfigur (Schachbauer)"),
+      new Array(0x1F480, "Totenkopf (Ausgeschieden)"),
+      new Array(0x1F50A, "Ton an"),
+      new Array(0x1F507, "Ton aus / Stumm"),
+      new Array(0x1F3B2, "Würfel"),
+      new Array(0x1F3C6, "Pokal (Sieg)"),
+      new Array(0x25BC, "Pfeil unten"),
+      new Array(0x25B2, "Pfeil oben")
+    );
+
+    const tbody = document.getElementById("rows");
+    ITEMS.forEach((pair) => {
+      const cp = pair.at(0);
+      const label = pair.at(1);
+      const ch = String.fromCodePoint(cp);
+
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>U+" + cp.toString(16).toUpperCase().padStart(4, "0") + "</td>" +
+        "<td>" + label + "</td>" +
+        "<td class='glyph-custom'>" + ch + "</td>" +
+        "<td class='glyph-system'>" + ch + "</td>";
+      tbody.appendChild(tr);
+    });
+  </script>
+</body>
+</html>

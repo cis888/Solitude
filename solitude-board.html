@@ -1,0 +1,71 @@
+<!-- solitude-board.html - 1:1 Definition wie in ludo3468.html -->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Solitude Board</title>
+  <style>
+    @font-face {
+      font-family: "LudoFont";
+      src: url("ludofont.ttf") format("truetype");
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #boardSvg {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+
+    .cell-clickable {
+      cursor: pointer;
+    }
+
+    .cell-clickable:hover {
+      filter: brightness(1.12);
+    }
+
+    .highlight-pulse {
+      animation: targetGlow 0.9s infinite alternate;
+    }
+
+    @keyframes targetGlow {
+      from { opacity: 0.95; }
+      to { opacity: 0.45; }
+    }
+
+    .pawn-glyph {
+      font-family: "LudoFont", sans-serif;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <svg id="boardSvg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet"></svg>
+  <script src="solitude-board.js"></script>
+</body>
+</html>
