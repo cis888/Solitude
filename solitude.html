@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Solitude</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#x265F;</text></svg>" />
+  <script>
+    const LUDO_FONT_FILE = "ludofont.ttf";
+    const styleEl = document.createElement("style");
+    styleEl.textContent = `@font-face { font-family: "LudoFont"; src: url("${LUDO_FONT_FILE}") format("truetype"); font-display: block; }`;
+    document.head.appendChild(styleEl);
+  </script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    @font-face {
-      font-family: "LudoFont";
-      src: url("ludofont.ttf") format("truetype");
-      font-display: block;
-    }
-
     :root {
       --board-size: min(94vw, 66dvh, 620px);
     }
@@ -26,7 +26,7 @@
     }
 
     body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: "LudoFont", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: #0b192c;
       color: #f1f5f9;
       display: flex;
