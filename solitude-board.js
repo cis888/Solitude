@@ -3,7 +3,7 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const GLYPH_PAWN = "\u{265F}\u{FE0E}";
-const GLYPH_SKULL = "\u{1F480}";
+const GLYPH_SKULL = "\u{2620}\u{FE0E}";
 
 const BoardViewState = {
   cols: 8,
