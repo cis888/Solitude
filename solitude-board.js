@@ -1,7 +1,9 @@
-// solitude-board.js - Direkter SVG-Brett-Renderer (graues blinkendes X bei Entfernungsauswahl)
+// solitude-board.js - Direkter SVG-Brett-Renderer (1:1 LudoFont-Glyphe wie in ludo3468.js)
 "use strict";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const GLYPH_PAWN = "\u{265F}";
+const GLYPH_SKULL = "\u{1F480}";
 
 const BoardViewState = {
   cols: 8,
@@ -197,7 +199,7 @@ function renderSolitudeBoard(payload) {
           const previewCross = svgEl("text", {
             x: x + cellSize / 2,
             y: y + cellSize / 2,
-            fill: "darkgray",
+            fill: activeColor,
             stroke: "black",
             "stroke-width": 1.5,
             "font-size": crossFont,
@@ -217,10 +219,9 @@ function renderSolitudeBoard(payload) {
     }
   }
 
-  // Spielfiguren: LudoFont-Glyphe mit feiner Kontur
   const r = cellSize * 0.44;
   const fontSize = Math.round(r * 1.95);
-  const baseStrokeW = 1.5;
+  const baseStrokeW = Math.max(2, r * 0.13);
   const glyphY = -r * 0.125;
 
   BoardViewState.players.forEach((player) => {
@@ -229,6 +230,7 @@ function renderSolitudeBoard(payload) {
     const cy = startY + player.r * (cellSize + gap) + cellSize / 2;
     const cell = BoardViewState.cells.at(player.r).at(player.c);
     const isColoredField = BoardViewState.fixedStarts && cell && cell.startSlot !== null;
+    const symbol = player.eliminated ? GLYPH_SKULL : GLYPH_PAWN;
 
     const group = svgEl("g", {
       transform: "translate(" + cx + ", " + cy + ")"
@@ -242,11 +244,11 @@ function renderSolitudeBoard(payload) {
         "font-size": fontSize,
         fill: "none",
         stroke: isLightColor ? "black" : "white",
-        "stroke-width": baseStrokeW * 2.2,
+        "stroke-width": baseStrokeW * 2.35,
         "stroke-opacity": "0.92",
         class: "pawn-glyph"
       });
-      haloGlyph.textContent = player.eliminated ? "\u{1F480}" : "\u{265F}";
+      haloGlyph.textContent = symbol;
       group.appendChild(haloGlyph);
     }
 
@@ -259,7 +261,7 @@ function renderSolitudeBoard(payload) {
       "stroke-width": baseStrokeW,
       class: "pawn-glyph"
     });
-    glyph.textContent = player.eliminated ? "\u{1F480}" : "\u{265F}";
+    glyph.textContent = symbol;
 
     group.appendChild(glyph);
     svg.appendChild(group);
