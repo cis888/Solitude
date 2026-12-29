@@ -82,7 +82,6 @@ function formatCoord(colIdx, rowIdx) {
   return colToLetter(colIdx) + String(GameState.rows - rowIdx);
 }
 
-
 // solitude.js - BLOCK 2 / 9: SOUND-MANAGER, SPIELZUSTAND & ZUG-TIMER
 "use strict";
 

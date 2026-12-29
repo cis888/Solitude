@@ -2,8 +2,8 @@
 "use strict";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const GLYPH_PAWN = "\u{265F}";
-const GLYPH_SKULL = "\u{1F480}";
+const GLYPH_PAWN = "\u{265F}\u{FE0E}";
+const GLYPH_SKULL = "\u{1F480}\u{FE0E}";
 
 const BoardViewState = {
   cols: 8,
