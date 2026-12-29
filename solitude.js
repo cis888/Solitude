@@ -689,7 +689,7 @@ function copyProtocolToClipboard(e) {
   }
 }
 
-// solitude.js - BLOCK 6 / 8: PEERJS-NETZWERK-MULTIPLAYER
+// solitude.js - BLOCK 6A / 8: PEERJS-NETZWERK (HOST, CLIENT-AUSSTIEG & BEITRITT)
 "use strict";
 
 function updateRoomHeaderBadge(roomNumber) {
@@ -815,59 +815,154 @@ const Network = {
 
     this.peer.on("open", (id) => {
       this.myPeerId = id;
-      this.hostConn = this.peer.connect("solitude-" + cleanDigits, { reliable: true });
+      this.connectToHostRoom(cleanDigits, (playerName || "").trim());
+    });
+  },
 
-      this.hostConn.on("open", () => {
-        updateRoomHeaderBadge(cleanDigits);
-        if (status) status.textContent = "Verbunden mit PIN " + cleanDigits + " – warte auf Platz...";
-        this.hostConn.send({
-          type: "JOIN_REQUEST",
-          peerId: this.myPeerId,
-          name: (playerName || "").trim()
-        });
-      });
+// solitude.js - BLOCK 6B / 8: HOST-MIGRATION & SYNCHRONISATION
+  connectToHostRoom(cleanDigits, playerName) {
+    const status = document.getElementById("roomStatusText");
+    this.hostConn = this.peer.connect("solitude-" + cleanDigits, { reliable: true });
 
-      this.hostConn.on("data", (msg) => {
-        if (msg.type === "JOIN_ACCEPTED") {
-          LobbySlots = msg.slots || LobbySlots;
-          renderLobbySlots();
-          if (status) status.textContent = "Dabei als " + msg.assignedName + " – warte auf Spielstart...";
-        } else if (msg.type === "LOBBY_SYNC") {
-          LobbySlots = msg.slots || LobbySlots;
-          renderLobbySlots();
-        } else if (msg.type === "JOIN_FULL") {
-          if (status) status.textContent = "Raum " + cleanDigits + " ist voll!";
-          setClientLobbyLocked(false);
-          this.role = "local";
-        } else if (msg.type === "PLAY_SOUND") {
-          SoundManager.play(msg.sound, true);
-        } else if (msg.type === "STATE_SYNC") {
-          Object.assign(GameState, msg.state);
-          document.getElementById("lobbyModal").classList.add("hidden");
-          renderPlayersBar();
-          renderLogs();
-          syncBoardFrame();
-          const activePlayer = GameState.players.at(GameState.currentTurn);
-          if (GameState.useTimer && activePlayer && !activePlayer.eliminated && GameState.winnerSlot === null) {
-            TurnTimer.start(activePlayer);
-          } else {
-            TurnTimer.stop();
-            TurnTimer.updateUI();
-          }
-        }
-      });
-
-      this.hostConn.on("close", () => {
-        if (status) status.textContent = "Verbindung zum Host getrennt.";
-        setClientLobbyLocked(false);
-        this.role = "local";
+    this.hostConn.on("open", () => {
+      updateRoomHeaderBadge(cleanDigits);
+      if (status) status.textContent = "Verbunden mit PIN " + cleanDigits + " – warte auf Platz...";
+      this.hostConn.send({
+        type: "JOIN_REQUEST",
+        peerId: this.myPeerId,
+        name: playerName || ""
       });
     });
+
+    this.hostConn.on("data", (msg) => {
+      if (msg.type === "JOIN_ACCEPTED") {
+        LobbySlots = msg.slots || LobbySlots;
+        renderLobbySlots();
+        if (status) status.textContent = "Dabei als " + msg.assignedName + " – warte auf Spielstart...";
+      } else if (msg.type === "LOBBY_SYNC") {
+        LobbySlots = msg.slots || LobbySlots;
+        renderLobbySlots();
+      } else if (msg.type === "JOIN_FULL") {
+        if (status) status.textContent = "Raum " + cleanDigits + " ist voll!";
+        setClientLobbyLocked(false);
+        this.role = "local";
+      } else if (msg.type === "PLAY_SOUND") {
+        SoundManager.play(msg.sound, true);
+      } else if (msg.type === "STATE_SYNC") {
+        Object.assign(GameState, msg.state);
+        document.getElementById("lobbyModal").classList.add("hidden");
+        renderPlayersBar();
+        renderLogs();
+        syncBoardFrame();
+        const activePlayer = GameState.players.at(GameState.currentTurn);
+        if (GameState.useTimer && activePlayer && !activePlayer.eliminated && GameState.winnerSlot === null) {
+          TurnTimer.start(activePlayer);
+        } else {
+          TurnTimer.stop();
+          TurnTimer.updateUI();
+        }
+      }
+    });
+
+    this.hostConn.on("close", () => {
+      this.handleHostDisconnect();
+    });
+  },
+
+  handleHostDisconnect() {
+    if (this.role !== "client" || !this.roomNumber) return;
+    const status = document.getElementById("roomStatusText");
+
+    if (!GameState.players || GameState.players.length === 0 || GameState.currentTurn < 0) {
+      if (status) status.textContent = "Verbindung zum Host getrennt.";
+      setClientLobbyLocked(false);
+      this.role = "local";
+      return;
+    }
+
+    const remotePlayers = GameState.players.filter((p) => p.type === "human-remote" && p.peerId);
+    const firstRemote = remotePlayers.at(0);
+    const roomDigits = this.roomNumber;
+
+    if (firstRemote && firstRemote.peerId === this.myPeerId) {
+      const mySavedName = firstRemote.name;
+      if (this.peer) {
+        try { this.peer.destroy(); } catch (_) {}
+      }
+
+      this.peer = new Peer("solitude-" + roomDigits);
+      this.role = "host";
+      this.connections = new Array();
+      this.hostConn = null;
+
+      this.peer.on("open", (id) => {
+        this.myPeerId = id;
+        setClientLobbyLocked(false);
+        updateRoomHeaderBadge(roomDigits);
+        if (status) status.textContent = "Raum-PIN: " + roomDigits + " (als Host übernommen)";
+
+        const hostSlots = GameState.players.filter((p) => p.type === "human-local");
+        hostSlots.forEach((hs) => {
+          const oldName = hs.name;
+          hs.type = "bot";
+          hs.peerId = null;
+          hs.name = "Bot (" + oldName + ")";
+          addLog(hs.color, GAME_TEXTS.playerLeftBot(oldName));
+        });
+
+        firstRemote.type = "human-local";
+        firstRemote.peerId = null;
+        firstRemote.name = mySavedName;
+
+        GameState.players.forEach((p) => {
+          if (p.type === "human-remote" && p.peerId !== id) {
+            p.peerId = null;
+          }
+        });
+
+        renderPlayersBar();
+        syncBoardFrame();
+
+        const activeSlot = GameState.players.at(GameState.currentTurn);
+        if (activeSlot && !activeSlot.eliminated && GameState.winnerSlot === null) {
+          TurnTimer.stop();
+          if (activeSlot.type === "bot" && typeof SolitudeBot !== "undefined") {
+            SolitudeBot.playFullTurn(GameState, activeSlot, handleCellAction);
+          } else {
+            TurnTimer.start(activeSlot);
+          }
+        }
+        this.broadcastState();
+      });
+
+      this.peer.on("connection", (conn) => {
+        this.connections.push(conn);
+        conn.on("data", (msg) => this.handleHostMessage(conn, msg));
+        conn.on("close", () => this.handlePeerDisconnect(conn.peer));
+      });
+    } else {
+      const me = GameState.players.find((p) => p.peerId === this.myPeerId);
+      const myName = me ? me.name : "";
+      setTimeout(() => {
+        if (this.role === "client") {
+          this.connectToHostRoom(roomDigits, myName);
+        }
+      }, 1500);
+    }
   },
 
   handleHostMessage(conn, msg) {
     if (msg.type === "JOIN_REQUEST") {
-      let openSlot = LobbySlots.find((s) => s.type === "human-remote" && !s.peerId);
+      let openSlot = GameState.players.find((s) => s.type === "human-remote" && !s.peerId && GameState.currentTurn >= 0);
+      if (openSlot) {
+        openSlot.peerId = msg.peerId;
+        if (msg.name) openSlot.name = msg.name;
+        renderPlayersBar();
+        this.broadcastState();
+        return;
+      }
+
+      openSlot = LobbySlots.find((s) => s.type === "human-remote" && !s.peerId);
       if (!openSlot) {
         openSlot = LobbySlots.find((s) => s.slot >= 1 && s.type === "bot");
         if (openSlot) openSlot.type = "human-remote";
@@ -936,7 +1031,6 @@ const Network = {
     });
   }
 };
-
 
 
 // solitude.js - BLOCK 7 / 8: STARTMENÜ-SLOTS, SPERRE & F12-VERSIONSPRÜFUNG
