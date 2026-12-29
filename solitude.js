@@ -1203,7 +1203,7 @@ async function logVersionAndFileDates() {
 
   if (document.fonts && document.fonts.load) {
     try {
-      const faces = await document.fonts.load('24px "LudoFont"', "\u265F");
+      const faces = await document.fonts.load('24px "LudoFont"', "\u{265F}\u{1F480}");
       console.log("[SOLITUDE] LudoFont Status: " + (faces.length > 0 ? "GELADEN (" + faces.at(0).status + ")" : "NICHT GELADEN"));
     } catch (err) {
       console.log("[SOLITUDE] LudoFont Fehler: " + err);
@@ -1239,6 +1239,7 @@ async function logVersionAndFileDates() {
     if (lobbyVerEl) lobbyVerEl.textContent = labelText;
   }
 }
+
 
 // solitude.js - BLOCK 9 / 9: EVENT-LISTENER & APP-START
 "use strict";
