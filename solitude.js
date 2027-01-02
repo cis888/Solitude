@@ -826,6 +826,7 @@ const Network = {
 
     this.hostConn.on("open", () => {
       updateRoomHeaderBadge(cleanDigits);
+      this.startHeartbeat();
       if (status) status.textContent = "Verbunden mit PIN " + cleanDigits + " – warte auf Platz...";
       this.hostConn.send({
         type: "JOIN_REQUEST",
@@ -835,6 +836,13 @@ const Network = {
     });
 
     this.hostConn.on("data", (msg) => {
+      this.lastHostSeen = Date.now();
+      if (msg.type === "PING") {
+        try { this.hostConn.send({ type: "PONG" }); } catch (_) {}
+        return;
+      }
+      if (msg.type === "PONG") return;
+
       if (msg.type === "JOIN_ACCEPTED") {
         LobbySlots = msg.slots || LobbySlots;
         renderLobbySlots();
@@ -864,13 +872,89 @@ const Network = {
       }
     });
 
-    this.hostConn.on("close", () => {
-      this.handleHostDisconnect();
-    });
+    this.hostConn.on("close", () => this.handleHostDisconnect());
+    this.hostConn.on("error", () => this.handleHostDisconnect());
   },
 
+  promoteToHostWithRetry(roomDigits, mySavedName, attempt = 0) {
+    const status = document.getElementById("roomStatusText");
+    if (this.peer) {
+      try { this.peer.destroy(); } catch (_) {}
+    }
+
+    const newPeer = new Peer("solitude-" + roomDigits);
+    this.peer = newPeer;
+    this.role = "host";
+    this.connections = new Array();
+    this.hostConn = null;
+    this.lastSeenMap.clear();
+
+    newPeer.on("error", (err) => {
+      if (err && err.type === "unavailable-id" && attempt < 6) {
+        setTimeout(() => this.promoteToHostWithRetry(roomDigits, mySavedName, attempt + 1), 1500);
+      } else if (status) {
+        status.textContent = "Host-Übernahme Fehler: " + (err ? err.type : "unbekannt");
+      }
+    });
+
+    newPeer.on("open", (id) => {
+      this.myPeerId = id;
+      setClientLobbyLocked(false);
+      updateRoomHeaderBadge(roomDigits);
+      this.startHeartbeat();
+      if (status) status.textContent = "Raum-PIN: " + roomDigits + " (als Host übernommen)";
+
+      const hostSlots = GameState.players.filter((p) => p.type === "human-local");
+      hostSlots.forEach((hs) => {
+        const oldName = hs.name;
+        hs.type = "bot";
+        hs.peerId = null;
+        hs.name = "Bot (" + oldName + ")";
+        addLog(hs.color, GAME_TEXTS.playerLeftBot(oldName));
+      });
+
+      const mySlot = GameState.players.find((p) => p.type === "human-remote" && p.peerId === this.oldClientPeerId);
+      if (mySlot) {
+        mySlot.type = "human-local";
+        mySlot.peerId = null;
+        mySlot.name = mySavedName;
+      }
+
+      GameState.players.forEach((p) => {
+        if (p.type === "human-remote") {
+          p.peerId = null;
+        }
+      });
+
+      renderPlayersBar();
+      syncBoardFrame();
+
+      const activeSlot = GameState.players.at(GameState.currentTurn);
+      if (activeSlot && !activeSlot.eliminated && GameState.winnerSlot === null) {
+        TurnTimer.stop();
+        if (activeSlot.type === "bot" && typeof SolitudeBot !== "undefined") {
+          SolitudeBot.playFullTurn(GameState, activeSlot, handleCellAction);
+        } else {
+          TurnTimer.start(activeSlot);
+        }
+      }
+      this.broadcastState();
+    });
+
+    newPeer.on("connection", (conn) => {
+      this.connections.push(conn);
+      this.lastSeenMap.set(conn.peer, Date.now());
+      conn.on("data", (msg) => {
+        this.lastSeenMap.set(conn.peer, Date.now());
+        this.handleHostMessage(conn, msg);
+      });
+      conn.on("close", () => this.handlePeerDisconnect(conn.peer));
+      conn.on("error", () => this.handlePeerDisconnect(conn.peer));
+    });
+  },
   handleHostDisconnect() {
     if (this.role !== "client" || !this.roomNumber) return;
+    this.stopHeartbeat();
     const status = document.getElementById("roomStatusText");
 
     if (!GameState.players || GameState.players.length === 0 || GameState.currentTurn < 0) {
@@ -885,61 +969,8 @@ const Network = {
     const roomDigits = this.roomNumber;
 
     if (firstRemote && firstRemote.peerId === this.myPeerId) {
-      const mySavedName = firstRemote.name;
-      if (this.peer) {
-        try { this.peer.destroy(); } catch (_) {}
-      }
-
-      this.peer = new Peer("solitude-" + roomDigits);
-      this.role = "host";
-      this.connections = new Array();
-      this.hostConn = null;
-
-      this.peer.on("open", (id) => {
-        this.myPeerId = id;
-        setClientLobbyLocked(false);
-        updateRoomHeaderBadge(roomDigits);
-        if (status) status.textContent = "Raum-PIN: " + roomDigits + " (als Host übernommen)";
-
-        const hostSlots = GameState.players.filter((p) => p.type === "human-local");
-        hostSlots.forEach((hs) => {
-          const oldName = hs.name;
-          hs.type = "bot";
-          hs.peerId = null;
-          hs.name = "Bot (" + oldName + ")";
-          addLog(hs.color, GAME_TEXTS.playerLeftBot(oldName));
-        });
-
-        firstRemote.type = "human-local";
-        firstRemote.peerId = null;
-        firstRemote.name = mySavedName;
-
-        GameState.players.forEach((p) => {
-          if (p.type === "human-remote" && p.peerId !== id) {
-            p.peerId = null;
-          }
-        });
-
-        renderPlayersBar();
-        syncBoardFrame();
-
-        const activeSlot = GameState.players.at(GameState.currentTurn);
-        if (activeSlot && !activeSlot.eliminated && GameState.winnerSlot === null) {
-          TurnTimer.stop();
-          if (activeSlot.type === "bot" && typeof SolitudeBot !== "undefined") {
-            SolitudeBot.playFullTurn(GameState, activeSlot, handleCellAction);
-          } else {
-            TurnTimer.start(activeSlot);
-          }
-        }
-        this.broadcastState();
-      });
-
-      this.peer.on("connection", (conn) => {
-        this.connections.push(conn);
-        conn.on("data", (msg) => this.handleHostMessage(conn, msg));
-        conn.on("close", () => this.handlePeerDisconnect(conn.peer));
-      });
+      this.oldClientPeerId = this.myPeerId;
+      this.promoteToHostWithRetry(roomDigits, firstRemote.name, 0);
     } else {
       const me = GameState.players.find((p) => p.peerId === this.myPeerId);
       const myName = me ? me.name : "";
@@ -947,11 +978,17 @@ const Network = {
         if (this.role === "client") {
           this.connectToHostRoom(roomDigits, myName);
         }
-      }, 1500);
+      }, 2000);
     }
   },
 
   handleHostMessage(conn, msg) {
+    if (msg.type === "PING") {
+      try { conn.send({ type: "PONG" }); } catch (_) {}
+      return;
+    }
+    if (msg.type === "PONG") return;
+
     if (msg.type === "JOIN_REQUEST") {
       let openSlot = GameState.players.find((s) => s.type === "human-remote" && !s.peerId && GameState.currentTurn >= 0);
       if (openSlot) {
@@ -1031,6 +1068,7 @@ const Network = {
     });
   }
 };
+
 
 
 // solitude.js - BLOCK 8 / 9: STARTMENÜ-SLOTS, SPERRE & F12-VERSIONSPRÜFUNG
